@@ -19,3 +19,13 @@ def test_discount_subtracts_percent(api):
 
     assert_status(response, 200)
     assert response.json()["final_price"] == 800
+
+
+@allure.title("Вход: пароль из 7 символов - ошибка 422")
+@allure.issue("https://qahacking.up.railway.app/docs#/", "Учебный баг #3")
+@pytest.mark.known_bug
+@pytest.mark.req("BS-12")
+def test_login_short_password_rejected(api):
+    response = api.login(username="autotest", password="1234567")
+
+    assert_status(response, 422)
