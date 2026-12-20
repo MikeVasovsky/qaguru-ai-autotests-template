@@ -33,7 +33,8 @@ RULES = {
     "T012": "assert с or: тест проходит при любом из вариантов и прячет падение",
     "T013": "id-литерал в вызове api: тест зависит от чужих данных, свои - через фикстуру books",
     "T014": "XPath в локаторе: локаторы - по id, роли или тексту (tests/ui/AGENTS.md)",
-}
+    "T015": "сравнение всего JSON ответа со словарем: проверяй поля из требования, ADR-0005"}
+
 # Вызовы клиента, где первый аргумент - id корзины или товара
 ID_CALLS = {"get_book", "delete_book"}
 # id для проверки "не найдено" заведомо больше любого id из каталога и фабрик
@@ -104,6 +105,23 @@ def has_check(func: ast.FunctionDef) -> bool:
     return False
 
 
+def is_json_call(node: ast.AST) -> bool:
+    return isinstance(node, ast.Call) and dotted(node).endswith(".json")
+
+
+def is_whole_json_compare(test: ast.AST) -> bool:
+    """Сравнение всего json() со словарем: ADR-0005, правило T015."""
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1:
+        return False
+    if not isinstance(test.ops[0], (ast.Eq, ast.NotEq)):
+        return False
+    left, right = test.left, test.comparators[0]
+    return (
+        (is_json_call(left) and isinstance(right, ast.Dict))
+        or (is_json_call(right) and isinstance(left, ast.Dict))
+    )
+
+
 def check_test(path: str, func: ast.FunctionDef, rules: set[str]) -> list[Violation]:
     out = []
 
@@ -123,6 +141,8 @@ def check_test(path: str, func: ast.FunctionDef, rules: set[str]) -> list[Violat
         if isinstance(node, ast.Assert) and isinstance(node.test, ast.BoolOp) \
                 and isinstance(node.test.op, ast.Or):
             add(node.lineno, "T012")
+        if isinstance(node, ast.Assert) and is_whole_json_compare(node.test):
+            add(node.lineno, "T015")
         if isinstance(node, ast.Call):
             name = dotted(node)
             if name.split(".")[0] in {"httpx", "requests"}:
@@ -202,7 +222,7 @@ def expected(path: Path) -> set[tuple[str, str]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Проверки автотестов (правила T001-T014)")
+    parser = argparse.ArgumentParser(description="Проверки автотестов (правила T001-T015)")
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--expect", action="store_true",

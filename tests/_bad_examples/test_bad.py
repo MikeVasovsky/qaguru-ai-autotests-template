@@ -118,3 +118,11 @@ def test_someone_elses_data(api):
 def test_xpath_locator(page):
     page.goto("https://qahacking.up.railway.app/library")
     assert page.locator("//div[@id='grid']").is_visible()
+
+
+# expect: T015
+@allure.title("Вход: пароль из 8 символов - статус ok")
+@pytest.mark.req("BS-12")
+def test_login_compares_whole_json(api):
+    response = api.login(username="autotest", password="12345678")
+    assert response.json() == {"status": "ok"}
